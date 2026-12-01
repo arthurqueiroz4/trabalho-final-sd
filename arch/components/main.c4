@@ -1,0 +1,29 @@
+model {
+  extend imoveis.no {
+    cmdnode = component 'cmd/node' {
+      description 'main do nó da blockchain'
+      metadata {
+        code './cmd/node'
+        rules [
+          'Só main.go: lê as variáveis de ambiente, monta o node e sobe o servidor; nenhuma lógica'
+        ]
+      }
+    }
+
+    cmdnode -> node
+  }
+
+  extend imoveis.web {
+    cmdweb = component 'cmd/web' {
+      description 'main da aplicação web'
+      metadata {
+        code './cmd/web'
+        rules [
+          'Só main.go: lê as variáveis de ambiente, monta o web e sobe o servidor; nenhuma lógica'
+        ]
+      }
+    }
+
+    cmdweb -> imoveis.web.web
+  }
+}

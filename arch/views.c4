@@ -1,0 +1,34 @@
+views {
+  view index {
+    title 'Panorama'
+    include *
+  }
+
+  view cluster of imoveis {
+    title 'Cluster: balanceador, web e nós'
+    include *
+    exclude imoveis.tests
+  }
+
+  view components {
+    title 'Pacotes Go e dependências'
+    include
+      imoveis.web.*,
+      imoveis.no.*,
+      imoveis.haproxy.*,
+      imoveis.tests
+  }
+
+  view requisitos {
+    title 'Requisitos (seções 5 e 6) e onde são garantidos'
+    include
+      imoveis.no.blockchain,
+      imoveis.no.blockchain.*,
+      imoveis.no.node,
+      imoveis.no.node.*,
+      imoveis.web.web,
+      imoveis.web.web.*,
+      imoveis.haproxy.cfg,
+      imoveis.haproxy.cfg.*
+  }
+}

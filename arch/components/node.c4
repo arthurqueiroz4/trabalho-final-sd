@@ -1,0 +1,23 @@
+model {
+  extend imoveis.no {
+    node = component 'node' {
+      description 'API REST do nó: coordenador ordena e replica; réplica recebe blocos e se recupera'
+      metadata {
+        code './node'
+        rules [
+          'O papel (coordenador ou réplica), o id do nó e as URLs dos outros nós vêm de variáveis de ambiente',
+          'Todo nó responde GET /health, /chain, /validate, /imoveis e /imoveis/{id}/historico',
+          'Só o coordenador aceita POST /blocks; as escritas passam por um único mutex, uma de cada vez (RD04)',
+          'O coordenador valida a operação antes de montar o bloco: id de imóvel único, imóvel existente na transferência, novo dono diferente do atual',
+          'Confirmação por maioria (RD05): o coordenador envia o bloco às réplicas e só grava na própria cadeia com pelo menos 1 ack; sem ack, não grava e responde 503',
+          'Réplica: POST /replicate só aceita o bloco que encaixa no fim da cadeia local; se não encaixa, responde 409 e ressincroniza',
+          'Recuperação (RD06): ao subir, a réplica pede GET /chain ao coordenador, valida e só então substitui a cópia local; se o coordenador estiver fora, tenta de novo',
+          'A recuperação só roda no boot ou após 409: uma cadeia adulterada continua visível em /validate (T08)',
+          'Chamadas HTTP entre nós sempre com timeout curto'
+        ]
+      }
+    }
+
+    node -> blockchain
+  }
+}

@@ -1,0 +1,26 @@
+specification {
+  element actor {
+    style { shape person }
+  }
+  element system
+  element container
+  element component
+  element rule {
+    style {
+      shape document
+      color amber
+    }
+  }
+  element database {
+    style { shape storage }
+  }
+
+  tag external
+
+  relationship http {
+    line solid
+  }
+  relationship replication {
+    line dashed
+  }
+}

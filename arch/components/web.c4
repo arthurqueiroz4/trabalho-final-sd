@@ -1,0 +1,23 @@
+model {
+  extend imoveis.web {
+    web = component 'web' {
+      description 'Handlers HTTP e templates: cadastro, listagem, transferência, histórico, blockchain, integridade e nós'
+      metadata {
+        code './web'
+        rules [
+          'Sem estado: nenhum dado de imóvel em memória ou disco; tudo vem dos nós a cada requisição (RD08)',
+          'Fala com os nós só por HTTP REST (RD03); nunca importa node',
+          'Escrita vai só ao coordenador; leitura tenta o coordenador e cai para as réplicas',
+          'Usa de blockchain só os tipos (Block, Imovel); nunca Load, Save ou Append',
+          'Toda página mostra "Requisicao atendida pelo servidor WEB-0X", vindo de SERVER_NAME (RF07)',
+          'Páginas da seção 7: cadastro, listagem, transferência, histórico, blockchain, integridade por nó e status dos nós (RF01–RF08)',
+          'GET /health para o health check do HAProxy (RD02)',
+          'html/template com um layout único; sem framework de frontend',
+          'Escrita bloqueada (503 do coordenador ou coordenador fora) vira mensagem clara na tela'
+        ]
+      }
+    }
+
+    web -> imoveis.no.blockchain 'tipos'
+  }
+}

@@ -1,0 +1,14 @@
+model {
+  extend imoveis.haproxy {
+    cfg = component 'haproxy.cfg' {
+      description 'Configuração do balanceador'
+      metadata {
+        code './haproxy'
+        rules [
+          'balance roundrobin entre web1 e web2 (RD01)',
+          'option httpchk GET /health com check periódico; instância fora sai da rotação (RD02)'
+        ]
+      }
+    }
+  }
+}

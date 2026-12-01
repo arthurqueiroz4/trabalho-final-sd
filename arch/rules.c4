@@ -1,0 +1,61 @@
+model {
+  extend imoveis.no.blockchain {
+    s52 = rule '5.2 Hash SHA-256' {
+      technology 'CalculateHash'
+      description 'SHA-256 de todos os campos menos o hash, em representação determinística'
+    }
+    s53 = rule '5.3 Encadeamento' {
+      technology 'Genesis'
+      description 'Cada bloco guarda o hash do anterior; gênese igual em todos os nós'
+    }
+    s55 = rule '5.5 Validação' {
+      technology 'Validate'
+      description 'Hash confere com o conteúdo, previousHash com o bloco anterior, index em sequência'
+    }
+  }
+
+  extend imoveis.no.node {
+    rd04 = rule 'RD04 Replicação' {
+      technology 'POST /blocks, POST /replicate'
+      description 'Coordenador fixo cria e ordena os blocos, uma escrita por vez, e distribui às réplicas'
+    }
+    rd05 = rule 'RD05 Maioria' {
+      technology '503 sem ack'
+      description 'Bloco confirmado só com coordenador + pelo menos 1 réplica; sem coordenador ou sozinho, escrita bloqueada'
+    }
+    rd06 = rule 'RD06 Recuperação' {
+      technology 'GET /chain'
+      description 'Réplica que volta copia a cadeia do coordenador, valida e substitui a local'
+    }
+    rd07 = rule 'RD07 Persistência' {
+      technology 'Volume por nó'
+      description 'Dados confirmados sobrevivem ao reinício dos contêineres'
+    }
+  }
+
+  extend imoveis.web.web {
+    rd03 = rule 'RD03 REST' {
+      technology 'net/http'
+      description 'Web e nós conversam só por HTTP'
+    }
+    rd08 = rule 'RD08 Sem estado' {
+      technology 'SERVER_NAME'
+      description 'Web não guarda imóveis; mostra qual instância respondeu (RF07)'
+    }
+  }
+
+  extend imoveis.haproxy.cfg {
+    rd01 = rule 'RD01 Round robin' {
+      technology 'balance roundrobin'
+      description 'Requisições alternam entre web1 e web2'
+    }
+    rd02 = rule 'RD02 Health check' {
+      technology 'option httpchk'
+      description 'Instância web fora sai da rotação'
+    }
+  }
+
+  imoveis.no.blockchain.s55 -> imoveis.no.node.rd06 'valida antes de substituir'
+  imoveis.no.node.rd05 -> imoveis.no.node.rd04 'condição para confirmar'
+  imoveis.no.node.rd07 -> imoveis.volume 'blockchain.json'
+}

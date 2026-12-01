@@ -1,0 +1,20 @@
+model {
+  extend imoveis.no {
+    blockchain = component 'blockchain' {
+      description 'Bloco, hash SHA-256, gênese, validação, persistência JSON e consultas sobre a cadeia'
+      metadata {
+        code './blockchain'
+        rules [
+          'Biblioteca pura: só stdlib, sem net/http e sem saber se o nó é coordenador ou réplica',
+          'Block tem os campos index, timestamp, data, previousHash e hash, com essas tags JSON (seção 5.1)',
+          'Hash = SHA-256 em hex do JSON do bloco sem o campo hash; a ordem fixa dos campos da struct torna a serialização determinística (5.2)',
+          'Bloco gênese fixo (timestamp constante), idêntico em todos os nós (5.3)',
+          'Validate confere o hash de cada bloco, o previousHash e o index sequencial, e devolve o primeiro bloco inválido com o motivo (5.5)',
+          'Só existe Append no fim da cadeia; nenhuma função altera ou remove bloco existente (RF03)',
+          'Persistência em um arquivo JSON com escrita atômica: arquivo temporário + rename (5.4)',
+          'Imóveis com dono atual e histórico de um imóvel são derivados da cadeia; não existe outra fonte de dados (RF02, RF04)'
+        ]
+      }
+    }
+  }
+}

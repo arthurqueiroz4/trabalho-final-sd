@@ -1,0 +1,34 @@
+model {
+  usuario = actor 'Usuário' {
+    description 'Cadastra e transfere imóveis, consulta histórico e blockchain'
+  }
+
+  imoveis = system 'Registro de Imóveis' {
+    description 'Cluster de alta disponibilidade com armazenamento em blockchain'
+
+    haproxy = container 'HAProxy' {
+      technology 'HAProxy'
+      description 'Balanceador de carga: round robin entre web1 e web2, com health check'
+    }
+
+    web = container 'Aplicação web' {
+      technology 'Go, net/http, html/template'
+      description '2 instâncias idênticas (web1, web2), sem estado'
+    }
+
+    no = container 'Nó da blockchain' {
+      technology 'Go, net/http'
+      description '3 instâncias: blockchain1 coordenador fixo, blockchain2 e blockchain3 réplicas'
+    }
+
+    volume = database 'Volume Docker' {
+      technology 'JSON'
+      description 'blockchain.json; um volume independente por nó'
+    }
+  }
+
+  usuario -[http]-> imoveis.haproxy 'navegador'
+  imoveis.haproxy -[http]-> imoveis.web 'round robin, GET /health'
+  imoveis.web -[http]-> imoveis.no 'REST: escrita no coordenador, leitura com fallback para réplicas'
+  imoveis.no -> imoveis.volume 'lê e grava a cadeia'
+}
