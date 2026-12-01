@@ -1,0 +1,77 @@
+x-app: &app
+  build: .
+  image: trabalho-final-sd
+  restart: "no"
+
+x-web-env: &web-env
+  NODES: http://blockchain1:8080,http://blockchain2:8080,http://blockchain3:8080
+
+services:
+  haproxy:
+    image: haproxy:3.0-alpine
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "${APP_PORT:-8080}:8080"
+      - "${STATS_PORT:-8404}:8404"
+    depends_on:
+      - web1
+      - web2
+
+  web1:
+    <<: *app
+    command: ["web"]
+    environment:
+      <<: *web-env
+      SERVER_NAME: WEB-01
+
+  web2:
+    <<: *app
+    command: ["web"]
+    environment:
+      <<: *web-env
+      SERVER_NAME: WEB-02
+
+  blockchain1:
+    <<: *app
+    command: ["node"]
+    environment:
+      NODE_ID: blockchain1
+      ROLE: coordenador
+      PEERS: http://blockchain2:8080,http://blockchain3:8080
+      DATA_PATH: /data/blockchain.json
+    volumes:
+      - blockchain1-data:/data
+    ports:
+      - "${NODE1_PORT:-9001}:8080"
+
+  blockchain2:
+    <<: *app
+    command: ["node"]
+    environment:
+      NODE_ID: blockchain2
+      ROLE: replica
+      COORDINATOR_URL: http://blockchain1:8080
+      DATA_PATH: /data/blockchain.json
+    volumes:
+      - blockchain2-data:/data
+    ports:
+      - "${NODE2_PORT:-9002}:8080"
+
+  blockchain3:
+    <<: *app
+    command: ["node"]
+    environment:
+      NODE_ID: blockchain3
+      ROLE: replica
+      COORDINATOR_URL: http://blockchain1:8080
+      DATA_PATH: /data/blockchain.json
+    volumes:
+      - blockchain3-data:/data
+    ports:
+      - "${NODE3_PORT:-9003}:8080"
+
+volumes:
+  blockchain1-data:
+  blockchain2-data:
+  blockchain3-data:
