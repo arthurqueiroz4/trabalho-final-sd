@@ -1,0 +1,18 @@
+{{define "conteudo"}}
+{{if .}}
+<table>
+  <tr><th>Identificador</th><th>Endereço</th><th>Proprietário atual</th><th>Registrado em</th><th></th></tr>
+  {{range .}}
+  <tr>
+    <td>{{.ID}}</td>
+    <td>{{.Endereco}}</td>
+    <td>{{.Proprietario}}</td>
+    <td>{{data .RegistradoEm}}</td>
+    <td><a href="/imoveis/{{.ID}}">histórico</a> · <a href="/transferencia?id={{.ID}}">transferir</a></td>
+  </tr>
+  {{end}}
+</table>
+{{else}}
+<p>Nenhum imóvel cadastrado. <a href="/cadastro">Cadastrar o primeiro</a>.</p>
+{{end}}
+{{end}}

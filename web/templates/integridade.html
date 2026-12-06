@@ -1,0 +1,17 @@
+{{define "conteudo"}}
+<p>Cada nó valida a própria cópia: hash de cada bloco, previousHash e sequência dos índices.</p>
+<table>
+  <tr><th>Nó</th><th>Blocos</th><th>Resultado</th></tr>
+  {{range .}}
+  <tr>
+    <td>{{.Nome}}{{if .Coordenador}} (coordenador){{end}}</td>
+    <td>{{if .Online}}{{.Blocos}}{{end}}</td>
+    <td>
+      {{if not .Online}}<span class="off">indisponível</span>
+      {{else if .Valida}}<span class="on">cadeia válida</span>
+      {{else}}<span class="off">cadeia inválida</span>{{with .Index}}: bloco {{.}}{{end}} · {{.Motivo}}{{end}}
+    </td>
+  </tr>
+  {{end}}
+</table>
+{{end}}

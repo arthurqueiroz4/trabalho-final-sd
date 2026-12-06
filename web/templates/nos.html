@@ -1,0 +1,7 @@
+{{define "conteudo"}}
+<table>
+  <tr><th>Operação</th><th>Situação</th></tr>
+  <tr><td>Consulta</td><td>{{if .Consulta}}<span class="on">permitida</span>{{else}}<span class="off">bloqueada</span>{{end}}</td></tr>
+  <tr><td>Escrita</td><td>{{if .Escrita}}<span class="on">permitida</span>{{else}}<span class="off">bloqueada</span> (precisa do coordenador e de pelo menos uma réplica){{end}}</td></tr>
+</table>
+{{end}}

@@ -1,0 +1,57 @@
+{{define "layout"}}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Titulo}} · Registro de Imóveis</title>
+<style>
+  :root { --borda: #d0d7de; --verde: #1a7f37; --vermelho: #cf222e; --cinza: #57606a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #1f2328; background: #f6f8fa; }
+  header { background: #24292f; color: #fff; padding: .75rem 1rem; }
+  header a { color: #fff; margin-right: 1rem; text-decoration: none; }
+  header a:hover { text-decoration: underline; }
+  header strong { margin-right: 1.5rem; }
+  main { max-width: 1100px; margin: 1rem auto; padding: 0 1rem; }
+  .servidor { background: #ddf4ff; border: 1px solid #54aeff; padding: .5rem 1rem; font-family: monospace; font-size: 1.05rem; }
+  .nos { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0 1rem; font-size: .9rem; }
+  .no { border: 1px solid var(--borda); border-radius: 1rem; padding: .1rem .7rem; background: #fff; }
+  .on { color: var(--verde); } .off { color: var(--vermelho); }
+  .ok, .erro { padding: .6rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
+  .ok { background: #dafbe1; border: 1px solid var(--verde); }
+  .erro { background: #ffebe9; border: 1px solid var(--vermelho); }
+  .fonte { color: var(--cinza); font-size: .9rem; }
+  table { border-collapse: collapse; width: 100%; background: #fff; }
+  th, td { border: 1px solid var(--borda); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  th { background: #eaeef2; }
+  .hash { font-family: monospace; font-size: .8rem; word-break: break-all; }
+  form.campos { background: #fff; border: 1px solid var(--borda); padding: 1rem; max-width: 480px; }
+  form.campos label { display: block; margin-bottom: .75rem; }
+  form.campos input, form.campos select { display: block; width: 100%; padding: .4rem; margin-top: .2rem; }
+  button { padding: .45rem 1rem; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Registro de Imóveis</strong>
+  <a href="/">Imóveis</a>
+  <a href="/cadastro">Cadastrar</a>
+  <a href="/transferencia">Transferir</a>
+  <a href="/blockchain">Blockchain</a>
+  <a href="/integridade">Integridade</a>
+  <a href="/nos">Nós</a>
+</header>
+<main>
+  <div class="servidor">Requisicao atendida pelo servidor {{.Servidor}}</div>
+  <div class="nos">
+    {{range .Nos}}<span class="no">{{if .Online}}<span class="on">●</span>{{else}}<span class="off">●</span>{{end}} {{.Nome}}{{if .Coordenador}} (coordenador){{end}}</span>{{end}}
+  </div>
+  <h1>{{.Titulo}}</h1>
+  {{with .Ok}}<div class="ok">{{.}}</div>{{end}}
+  {{with .Erro}}<div class="erro">{{.}}</div>{{end}}
+  {{with .Fonte}}<p class="fonte">Dados lidos do nó {{.}}</p>{{end}}
+  {{template "conteudo" .Dados}}
+</main>
+</body>
+</html>
+{{end}}

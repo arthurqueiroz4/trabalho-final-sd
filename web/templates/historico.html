@@ -1,0 +1,16 @@
+{{define "conteudo"}}
+{{if .}}
+<table>
+  <tr><th>Bloco</th><th>Data e hora</th><th>Operação</th><th>Proprietário anterior</th><th>Proprietário</th></tr>
+  {{range .}}
+  <tr>
+    <td>{{.Index}}</td>
+    <td>{{data .Timestamp}}</td>
+    <td>{{.Data.Operacao}}</td>
+    <td>{{.Data.ProprietarioAnterior}}</td>
+    <td>{{.Data.Proprietario}}</td>
+  </tr>
+  {{end}}
+</table>
+{{end}}
+{{end}}

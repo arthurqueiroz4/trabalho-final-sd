@@ -1,0 +1,17 @@
+{{define "conteudo"}}
+<form class="campos" method="post" action="/transferencia">
+  <label>Imóvel
+    <select name="imovelId" required>
+      <option value="">Selecione</option>
+      {{$escolhido := .ImovelID}}
+      {{range .Imoveis}}
+      <option value="{{.ID}}"{{if eq .ID $escolhido}} selected{{end}}>{{.ID}} · {{.Endereco}} · {{.Proprietario}}</option>
+      {{end}}
+    </select>
+  </label>
+  <label>Novo proprietário
+    <input name="proprietario" value="{{.Proprietario}}" required>
+  </label>
+  <button type="submit">Transferir</button>
+</form>
+{{end}}

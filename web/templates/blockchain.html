@@ -1,0 +1,31 @@
+{{define "conteudo"}}
+<form method="get" action="/blockchain">
+  Ver a cópia do nó
+  <select name="no" onchange="this.form.submit()">
+    <option value="">primeiro disponível</option>
+    {{$escolhido := .NoEscolha}}
+    {{range .Nos}}<option value="{{.Nome}}"{{if eq .Nome $escolhido}} selected{{end}}>{{.Nome}}</option>{{end}}
+  </select>
+  <noscript><button type="submit">Ver</button></noscript>
+</form>
+<p></p>
+{{if .Blocos}}
+<table>
+  <tr><th>Index</th><th>Timestamp</th><th>Dados</th><th>Hashes</th></tr>
+  {{range .Blocos}}
+  <tr>
+    <td>{{.Index}}</td>
+    <td>{{data .Timestamp}}</td>
+    <td>
+      <strong>{{.Data.Operacao}}</strong>
+      {{with .Data.ImovelID}}<br>Imóvel: {{.}}{{end}}
+      {{with .Data.Endereco}}<br>Endereço: {{.}}{{end}}
+      {{with .Data.ProprietarioAnterior}}<br>De: {{.}}{{end}}
+      {{with .Data.Proprietario}}<br>Proprietário: {{.}}{{end}}
+    </td>
+    <td class="hash">anterior: {{.PreviousHash}}<br>hash: {{.Hash}}</td>
+  </tr>
+  {{end}}
+</table>
+{{end}}
+{{end}}

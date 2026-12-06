@@ -1,0 +1,14 @@
+{{define "conteudo"}}
+<form class="campos" method="post" action="/cadastro">
+  <label>Identificador
+    <input name="imovelId" value="{{.ImovelID}}" placeholder="IMV001" required>
+  </label>
+  <label>Endereço
+    <input name="endereco" value="{{.Endereco}}" placeholder="Rua A, 100" required>
+  </label>
+  <label>Proprietário
+    <input name="proprietario" value="{{.Proprietario}}" placeholder="Maria Silva" required>
+  </label>
+  <button type="submit">Cadastrar</button>
+</form>
+{{end}}
