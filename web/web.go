@@ -4,12 +4,11 @@ package web
 
 import (
 	"embed"
-	"errors"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -22,7 +21,6 @@ var templatesFS embed.FS
 type Config struct {
 	ServerName string
 	Nodes      []string // URLs dos nós; o primeiro é o coordenador
-	Timeout    time.Duration
 }
 
 type Server struct {
@@ -32,31 +30,19 @@ type Server struct {
 	paginas map[string]*template.Template
 }
 
-func New(cfg Config) (*Server, error) {
-	if cfg.ServerName == "" {
-		return nil, errors.New("SERVER_NAME não definido")
-	}
-	if len(cfg.Nodes) == 0 {
-		return nil, errors.New("NODES não definido")
-	}
-	if cfg.Timeout == 0 {
-		cfg.Timeout = 2 * time.Second
-	}
+func New(cfg Config) *Server {
 	s := &Server{
 		nome:    cfg.ServerName,
 		nos:     parseNos(cfg.Nodes),
-		client:  &http.Client{Timeout: cfg.Timeout},
+		client:  &http.Client{Timeout: 2 * time.Second},
 		paginas: map[string]*template.Template{},
 	}
+	// Cada página é o layout mais o seu próprio bloco "conteudo".
 	funcs := template.FuncMap{"data": formatarData}
 	for _, nome := range []string{"imoveis", "cadastro", "transferencia", "historico", "blockchain", "integridade", "nos"} {
-		t, err := template.New("").Funcs(funcs).ParseFS(templatesFS, "templates/layout.html", "templates/"+nome+".html")
-		if err != nil {
-			return nil, err
-		}
-		s.paginas[nome] = t
+		s.paginas[nome] = template.Must(template.New("").Funcs(funcs).ParseFS(templatesFS, "templates/layout.html", "templates/"+nome+".html"))
 	}
-	return s, nil
+	return s
 }
 
 func (s *Server) Handler() http.Handler {
@@ -71,14 +57,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /blockchain", s.blockchain)
 	mux.HandleFunc("GET /integridade", s.integridade)
 	mux.HandleFunc("GET /nos", s.statusNos)
-	return s.identificar(mux)
-}
 
-// identificar marca toda resposta com a instância que a atendeu (RF07).
-func (s *Server) identificar(next http.Handler) http.Handler {
+	// Toda resposta diz qual instância a atendeu (RF07).
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Servidor", s.nome)
-		next.ServeHTTP(w, r)
+		mux.ServeHTTP(w, r)
 	})
 }
 
@@ -95,13 +78,8 @@ type pagina struct {
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, nome string, p pagina) {
 	p.Servidor = s.nome
-	if p.Ok == "" {
-		p.Ok = r.URL.Query().Get("ok")
-	}
-	if p.Nos == nil {
-		p.Nos = s.status(r.Context())
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	p.Ok = r.URL.Query().Get("ok")
+	p.Nos = s.status()
 	if err := s.paginas[nome].ExecuteTemplate(w, "layout", p); err != nil {
 		log.Printf("renderizando %s: %v", nome, err)
 	}
@@ -109,7 +87,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, nome string, p p
 
 func (s *Server) listar(w http.ResponseWriter, r *http.Request) {
 	var imoveis []blockchain.Imovel
-	fonte, err := s.read(r.Context(), "/imoveis", &imoveis)
+	fonte, err := s.read("/imoveis", &imoveis)
 	s.render(w, r, "imoveis", pagina{Titulo: "Imóveis", Fonte: fonte, Erro: msg(err), Dados: imoveis})
 }
 
@@ -130,44 +108,43 @@ func (s *Server) cadastrar(w http.ResponseWriter, r *http.Request) {
 		Endereco:     r.FormValue("endereco"),
 		Proprietario: r.FormValue("proprietario"),
 	}
-	conf, err := s.write(r.Context(), blockchain.Data{
+	conf, err := s.write(blockchain.Data{
 		Operacao: blockchain.Cadastro, ImovelID: f.ImovelID, Endereco: f.Endereco, Proprietario: f.Proprietario,
 	})
 	if err != nil {
 		s.render(w, r, "cadastro", pagina{Titulo: "Cadastrar imóvel", Erro: err.Error(), Dados: f})
 		return
 	}
-	redirectOk(w, r, "/", "Imóvel "+conf.Bloco.Data.ImovelID+" cadastrado"+confirmadoEm(conf))
+	redirectOk(w, r, "/", fmt.Sprintf("Imóvel %s cadastrado%s", conf.Bloco.Data.ImovelID, confirmadoEm(conf)))
 }
 
 func (s *Server) formTransferencia(w http.ResponseWriter, r *http.Request) {
 	f := formImovel{ImovelID: r.URL.Query().Get("id")}
-	fonte, err := s.read(r.Context(), "/imoveis", &f.Imoveis)
+	fonte, err := s.read("/imoveis", &f.Imoveis)
 	s.render(w, r, "transferencia", pagina{Titulo: "Transferir propriedade", Fonte: fonte, Erro: msg(err), Dados: f})
 }
 
 func (s *Server) transferir(w http.ResponseWriter, r *http.Request) {
 	f := formImovel{ImovelID: r.FormValue("imovelId"), Proprietario: r.FormValue("proprietario")}
-	conf, err := s.write(r.Context(), blockchain.Data{
+	conf, err := s.write(blockchain.Data{
 		Operacao: blockchain.Transferencia, ImovelID: f.ImovelID, Proprietario: f.Proprietario,
 	})
 	if err != nil {
-		fonte, _ := s.read(r.Context(), "/imoveis", &f.Imoveis)
+		fonte, _ := s.read("/imoveis", &f.Imoveis)
 		s.render(w, r, "transferencia", pagina{Titulo: "Transferir propriedade", Fonte: fonte, Erro: err.Error(), Dados: f})
 		return
 	}
-	redirectOk(w, r, "/imoveis/"+url.PathEscape(conf.Bloco.Data.ImovelID),
-		"Imóvel "+conf.Bloco.Data.ImovelID+" transferido de "+conf.Bloco.Data.ProprietarioAnterior+
-			" para "+conf.Bloco.Data.Proprietario+confirmadoEm(conf))
+	d := conf.Bloco.Data
+	redirectOk(w, r, "/imoveis/"+url.PathEscape(d.ImovelID), fmt.Sprintf("Imóvel %s transferido de %s para %s%s",
+		d.ImovelID, d.ProprietarioAnterior, d.Proprietario, confirmadoEm(conf)))
 }
 
 func (s *Server) historico(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var blocos []blockchain.Block
-	fonte, err := s.read(r.Context(), "/imoveis/"+url.PathEscape(id)+"/historico", &blocos)
-	if errors.Is(err, errNaoEncontrado) {
-		w.WriteHeader(http.StatusNotFound)
-		err = errors.New("imóvel " + id + " não encontrado")
+	fonte, err := s.read("/imoveis/"+url.PathEscape(id)+"/historico", &blocos)
+	if err == nil && len(blocos) == 0 {
+		err = fmt.Errorf("imóvel %s não encontrado", id)
 	}
 	s.render(w, r, "historico", pagina{Titulo: "Histórico de " + id, Fonte: fonte, Erro: msg(err), Dados: blocos})
 }
@@ -181,20 +158,16 @@ type paginaBlockchain struct {
 // blockchain mostra a cadeia de um nó escolhido em ?no=, ou do primeiro disponível (RF05).
 func (s *Server) blockchain(w http.ResponseWriter, r *http.Request) {
 	d := paginaBlockchain{NoEscolha: r.URL.Query().Get("no"), Nos: s.nos}
-	var (
-		fonte string
-		err   error
-	)
+	var fonte string
+	var err error
 	if d.NoEscolha == "" {
-		fonte, err = s.read(r.Context(), "/chain", &d.Blocos)
-	} else {
-		err = errors.New("nó " + d.NoEscolha + " desconhecido")
-		for _, no := range s.nos {
-			if no.Nome == d.NoEscolha {
-				fonte = no.Nome
-				if err = s.get(r.Context(), no, "/chain", &d.Blocos); err != nil {
-					err = errors.New(no.Nome + " indisponível")
-				}
+		fonte, err = s.read("/chain", &d.Blocos)
+	}
+	for _, no := range s.nos {
+		if no.Nome == d.NoEscolha {
+			fonte = no.Nome
+			if s.get(no, "/chain", &d.Blocos) != nil {
+				err = fmt.Errorf("%s indisponível", no.Nome)
 			}
 		}
 	}
@@ -202,27 +175,22 @@ func (s *Server) blockchain(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) integridade(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, "integridade", pagina{Titulo: "Verificação de integridade", Dados: s.validar(r.Context())})
+	s.render(w, r, "integridade", pagina{Titulo: "Verificação de integridade", Dados: s.validar()})
 }
 
-type situacao struct {
-	Consulta bool
-	Escrita  bool
-}
-
-// statusNos mostra cada nó e o que o cluster permite agora, conforme a tabela da RD05.
+// statusNos mostra cada nó e o que o cluster permite agora, conforme a tabela da RD05:
+// consulta precisa de um nó qualquer; escrita, do coordenador e de pelo menos uma réplica.
 func (s *Server) statusNos(w http.ResponseWriter, r *http.Request) {
-	nos := s.status(r.Context())
-	var sit situacao
-	replicas := 0
+	nos := s.status()
+	consulta, replicas := false, 0
 	for _, n := range nos {
-		sit.Consulta = sit.Consulta || n.Online
+		consulta = consulta || n.Online
 		if n.Online && !n.Coordenador {
 			replicas++
 		}
 	}
-	sit.Escrita = nos[0].Online && replicas > 0
-	s.render(w, r, "nos", pagina{Titulo: "Nós da blockchain", Nos: nos, Dados: sit})
+	escrita := nos[0].Online && replicas > 0
+	s.render(w, r, "nos", pagina{Titulo: "Nós da blockchain", Dados: map[string]bool{"Consulta": consulta, "Escrita": escrita}})
 }
 
 func redirectOk(w http.ResponseWriter, r *http.Request, destino, ok string) {
@@ -230,7 +198,7 @@ func redirectOk(w http.ResponseWriter, r *http.Request, destino, ok string) {
 }
 
 func confirmadoEm(c confirmacao) string {
-	return " no bloco " + strconv.Itoa(c.Bloco.Index) + " (confirmado por " + strings.Join(c.ConfirmadoPor, ", ") + ")"
+	return fmt.Sprintf(" no bloco %d (confirmado por %s)", c.Bloco.Index, strings.Join(c.ConfirmadoPor, ", "))
 }
 
 func msg(err error) string {

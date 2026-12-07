@@ -33,11 +33,7 @@ func noFalso(t *testing.T, id string) *httptest.Server {
 
 func novoServidor(t *testing.T, nos ...string) http.Handler {
 	t.Helper()
-	s, err := New(Config{ServerName: "WEB-01", Nodes: nos})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s.Handler()
+	return New(Config{ServerName: "WEB-01", Nodes: nos}).Handler()
 }
 
 func get(t *testing.T, h http.Handler, path string) (*httptest.ResponseRecorder, string) {
