@@ -19,6 +19,10 @@ func main() {
 	})
 	go n.Run()
 
-	log.Printf("nó %s (%s) ouvindo em :8080", os.Getenv("NODE_ID"), os.Getenv("ROLE"))
-	log.Fatal(http.ListenAndServe(":8080", n.Handler()))
+	addr := os.Getenv("ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	log.Printf("nó %s (%s) ouvindo em %s", os.Getenv("NODE_ID"), os.Getenv("ROLE"), addr)
+	log.Fatal(http.ListenAndServe(addr, n.Handler()))
 }

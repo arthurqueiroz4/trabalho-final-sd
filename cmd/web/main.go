@@ -15,6 +15,10 @@ func main() {
 		Nodes:      strings.Split(os.Getenv("NODES"), ","),
 	})
 
-	log.Printf("%s ouvindo em :8080", os.Getenv("SERVER_NAME"))
-	log.Fatal(http.ListenAndServe(":8080", s.Handler()))
+	addr := os.Getenv("ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	log.Printf("%s ouvindo em %s", os.Getenv("SERVER_NAME"), addr)
+	log.Fatal(http.ListenAndServe(addr, s.Handler()))
 }
