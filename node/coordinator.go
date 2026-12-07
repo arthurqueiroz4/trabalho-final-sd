@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/arthurqueiroz4/trabalho-final-sd/blockchain"
@@ -45,7 +44,7 @@ func (n *Node) createBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	bloco := blockchain.NewBlock(chain[len(chain)-1], data, time.Now())
 
-	acks := n.sendToReplicas(bloco)
+	acks := n.enviarParaReplicas(bloco)
 	if len(acks) == 0 {
 		log.Printf("bloco %d descartado: nenhuma réplica confirmou", bloco.Index)
 		writeErro(w, http.StatusServiceUnavailable, "escrita bloqueada: nenhuma réplica confirmou o bloco, não há maioria")
@@ -64,31 +63,26 @@ func (n *Node) createBlock(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, Confirmacao{Bloco: bloco, ConfirmadoPor: append([]string{n.cfg.ID}, acks...)})
 }
 
-// sendToReplicas envia o bloco a todas as réplicas ao mesmo tempo e devolve as que gravaram.
-func (n *Node) sendToReplicas(b blockchain.Block) []string {
+// enviarParaReplicas envia o bloco a cada réplica e devolve o id das que gravaram.
+func (n *Node) enviarParaReplicas(b blockchain.Block) []string {
 	body, _ := json.Marshal(b)
-	var (
-		wg   sync.WaitGroup
-		mu   sync.Mutex
-		acks []string
-	)
+	var acks []string
 	for _, peer := range n.cfg.Peers {
-		wg.Go(func() {
-			resp, err := n.client.Post(peer+"/replicate", "application/json", bytes.NewReader(body))
-			if err != nil {
-				log.Printf("réplica %s indisponível: %v", peerName(peer), err)
-				return
-			}
-			resp.Body.Close()
-			if resp.StatusCode != http.StatusOK {
-				log.Printf("réplica %s recusou o bloco %d: %s", peerName(peer), b.Index, resp.Status)
-				return
-			}
-			mu.Lock()
-			acks = append(acks, peerName(peer))
-			mu.Unlock()
-		})
+		resp, err := n.client.Post(peer+"/replicate", "application/json", bytes.NewReader(body))
+		if err != nil {
+			log.Printf("réplica %s indisponível: %v", peer, err)
+			continue
+		}
+		var res struct {
+			No string `json:"no"`
+		}
+		json.NewDecoder(resp.Body).Decode(&res)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			log.Printf("réplica %s recusou o bloco %d: %s", peer, b.Index, resp.Status)
+			continue
+		}
+		acks = append(acks, res.No)
 	}
-	wg.Wait()
 	return acks
 }

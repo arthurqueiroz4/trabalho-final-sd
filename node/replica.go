@@ -41,7 +41,7 @@ func (n *Node) replicate(w http.ResponseWriter, r *http.Request) {
 		writeErro(w, http.StatusInternalServerError, "falha ao gravar o bloco: "+err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"no": n.cfg.ID, "index": bloco.Index})
+	writeJSON(w, http.StatusOK, map[string]string{"no": n.cfg.ID})
 }
 
 // sync copia a cadeia confirmada do coordenador, valida e só então substitui a local (RD06).

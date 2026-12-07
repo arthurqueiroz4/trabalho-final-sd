@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,10 +36,7 @@ func novoCluster(t *testing.T) *cluster {
 	t.Cleanup(c.coord.Close)
 
 	replica := func(id string) (*httptest.Server, *Node) {
-		n, err := New(Config{ID: id, Role: Replica, DataPath: filepath.Join(dir, id+".json"), CoordinatorURL: c.coord.URL, Timeout: time.Second})
-		if err != nil {
-			t.Fatal(err)
-		}
+		n := New(Config{ID: id, Role: Replica, DataPath: filepath.Join(dir, id+".json"), CoordinatorURL: c.coord.URL})
 		srv := httptest.NewServer(n.Handler())
 		t.Cleanup(srv.Close)
 		return srv, n
@@ -46,11 +44,7 @@ func novoCluster(t *testing.T) *cluster {
 	c.r1, c.r1Node = replica("r1")
 	c.r2, c.r2Node = replica("r2")
 
-	var err error
-	c.coordNode, err = New(Config{ID: "coord", Role: Coordenador, DataPath: filepath.Join(dir, "coord.json"), Peers: []string{c.r1.URL, c.r2.URL}, Timeout: time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	c.coordNode = New(Config{ID: "coord", Role: Coordenador, DataPath: filepath.Join(dir, "coord.json"), Peers: []string{c.r1.URL, c.r2.URL}})
 	coordHandler = c.coordNode.Handler()
 	return c
 }
@@ -187,7 +181,7 @@ func TestValidateDetectaArquivoAdulterado(t *testing.T) {
 	defer resp.Body.Close()
 	var v Validacao
 	json.NewDecoder(resp.Body).Decode(&v)
-	if v.Valida || v.Index == nil || *v.Index != 1 {
+	if v.Valida || !strings.HasPrefix(v.Motivo, "bloco 1 inválido") {
 		t.Fatalf("esperava bloco 1 inválido: %+v", v)
 	}
 }

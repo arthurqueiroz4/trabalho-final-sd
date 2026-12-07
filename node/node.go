@@ -4,32 +4,25 @@ package node
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
 	"log"
 	"net/http"
-	"net/url"
 	"sync"
 	"time"
 
 	"github.com/arthurqueiroz4/trabalho-final-sd/blockchain"
 )
 
-type Role string
-
 const (
-	Coordenador Role = "coordenador"
-	Replica     Role = "replica"
+	Coordenador = "coordenador"
+	Replica     = "replica"
 )
 
 type Config struct {
 	ID             string
-	Role           Role
-	DataPath       string
+	Role           string   // Coordenador ou Replica
+	DataPath       string   // arquivo JSON da cadeia
 	Peers          []string // coordenador: URLs das réplicas
 	CoordinatorURL string   // réplica: URL do coordenador
-	Timeout        time.Duration
-	SyncInterval   time.Duration
 }
 
 type Node struct {
@@ -38,29 +31,8 @@ type Node struct {
 	mu     sync.Mutex // uma escrita por vez no arquivo da cadeia
 }
 
-func New(cfg Config) (*Node, error) {
-	switch {
-	case cfg.ID == "":
-		return nil, errors.New("NODE_ID não definido")
-	case cfg.DataPath == "":
-		return nil, errors.New("DATA_PATH não definido")
-	case cfg.Role == Coordenador && len(cfg.Peers) == 0:
-		return nil, errors.New("coordenador sem PEERS")
-	case cfg.Role == Replica && cfg.CoordinatorURL == "":
-		return nil, errors.New("réplica sem COORDINATOR_URL")
-	case cfg.Role != Coordenador && cfg.Role != Replica:
-		return nil, fmt.Errorf("ROLE inválido: %q", cfg.Role)
-	}
-	if cfg.Timeout == 0 {
-		cfg.Timeout = 2 * time.Second
-	}
-	if cfg.SyncInterval == 0 {
-		cfg.SyncInterval = 2 * time.Second
-	}
-	if _, err := blockchain.Load(cfg.DataPath); err != nil {
-		return nil, fmt.Errorf("lendo %s: %w", cfg.DataPath, err)
-	}
-	return &Node{cfg: cfg, client: &http.Client{Timeout: cfg.Timeout}}, nil
+func New(cfg Config) *Node {
+	return &Node{cfg: cfg, client: &http.Client{Timeout: 2 * time.Second}}
 }
 
 func (n *Node) Handler() http.Handler {
@@ -86,8 +58,8 @@ func (n *Node) Run() {
 		if err == nil {
 			return
 		}
-		log.Printf("sincronização com o coordenador falhou, nova tentativa em %s: %v", n.cfg.SyncInterval, err)
-		time.Sleep(n.cfg.SyncInterval)
+		log.Printf("sincronização com o coordenador falhou, nova tentativa em 2s: %v", err)
+		time.Sleep(2 * time.Second)
 	}
 }
 
@@ -98,11 +70,8 @@ func (n *Node) load() ([]blockchain.Block, error) {
 }
 
 func (n *Node) health(w http.ResponseWriter, r *http.Request) {
-	blocos := -1
-	if chain, err := n.load(); err == nil {
-		blocos = len(chain)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"id": n.cfg.ID, "role": n.cfg.Role, "blocos": blocos})
+	chain, _ := n.load()
+	writeJSON(w, http.StatusOK, map[string]any{"id": n.cfg.ID, "role": n.cfg.Role, "blocos": len(chain)})
 }
 
 func (n *Node) getChain(w http.ResponseWriter, r *http.Request) {
@@ -118,26 +87,16 @@ type Validacao struct {
 	No     string `json:"no"`
 	Valida bool   `json:"valida"`
 	Blocos int    `json:"blocos"`
-	Index  *int   `json:"index,omitempty"`
 	Motivo string `json:"motivo,omitempty"`
 }
 
 func (n *Node) validate(w http.ResponseWriter, r *http.Request) {
-	res := Validacao{No: n.cfg.ID}
 	chain, err := n.load()
-	if err != nil {
-		res.Motivo = "arquivo da cadeia ilegível: " + err.Error()
-		writeJSON(w, http.StatusOK, res)
-		return
+	if err == nil {
+		err = blockchain.Validate(chain)
 	}
-	res.Blocos = len(chain)
-	var verr *blockchain.ValidationError
-	switch err := blockchain.Validate(chain); {
-	case err == nil:
-		res.Valida = true
-	case errors.As(err, &verr):
-		res.Index, res.Motivo = &verr.Index, verr.Motivo
-	default:
+	res := Validacao{No: n.cfg.ID, Valida: err == nil, Blocos: len(chain)}
+	if err != nil {
 		res.Motivo = err.Error()
 	}
 	writeJSON(w, http.StatusOK, res)
@@ -158,20 +117,7 @@ func (n *Node) historico(w http.ResponseWriter, r *http.Request) {
 		writeErro(w, http.StatusInternalServerError, "cadeia ilegível: "+err.Error())
 		return
 	}
-	id := r.PathValue("id")
-	hist := blockchain.Historico(chain, id)
-	if len(hist) == 0 {
-		writeErro(w, http.StatusNotFound, "imóvel "+id+" não encontrado")
-		return
-	}
-	writeJSON(w, http.StatusOK, hist)
-}
-
-func peerName(rawURL string) string {
-	if u, err := url.Parse(rawURL); err == nil && u.Hostname() != "" {
-		return u.Hostname()
-	}
-	return rawURL
+	writeJSON(w, http.StatusOK, blockchain.Historico(chain, r.PathValue("id")))
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
