@@ -2,15 +2,13 @@ package blockchain
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
-	"path/filepath"
 )
 
 // Load lê a cadeia do arquivo. Se o arquivo não existe, cria um com o bloco gênese.
 func Load(path string) ([]Block, error) {
 	raw, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
+	if os.IsNotExist(err) {
 		chain := []Block{Genesis()}
 		return chain, Save(path, chain)
 	}
@@ -18,37 +16,19 @@ func Load(path string) ([]Block, error) {
 		return nil, err
 	}
 	var chain []Block
-	if err := json.Unmarshal(raw, &chain); err != nil {
-		return nil, err
-	}
-	return chain, nil
+	err = json.Unmarshal(raw, &chain)
+	return chain, err
 }
 
-// Save grava a cadeia num arquivo temporário e troca pelo definitivo com rename,
-// para que um leitor nunca veja o arquivo pela metade.
+// Save grava a cadeia num arquivo temporário e depois renomeia para o definitivo,
+// para que quem lê nunca veja o arquivo pela metade.
 func Save(path string, chain []Block) error {
 	raw, err := json.MarshalIndent(chain, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.WriteFile(path+".tmp", raw, 0o644); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".blockchain-*.json")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return os.Rename(path+".tmp", path)
 }
