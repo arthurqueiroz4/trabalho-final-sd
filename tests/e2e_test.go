@@ -1,5 +1,3 @@
-//go:build e2e
-
 package tests
 
 import (
@@ -17,7 +15,8 @@ import (
 	"github.com/arthurqueiroz4/trabalho-final-sd/blockchain"
 )
 
-// Os cenários da seção 9 rodam contra o cluster do docker compose, que precisa estar no ar.
+// Os cenários da seção 9 rodam contra o cluster do docker compose, que precisa estar no ar,
+// e só com E2E=1; sem ela, go test ./... os pula.
 // BASE_URL aponta para o HAProxy; NODE1_URL..NODE3_URL para as portas publicadas dos nós.
 
 var (
@@ -63,6 +62,9 @@ func esperar(t *testing.T, descricao string, cond func() bool) {
 // clusterNoAr liga tudo e espera os nós sincronizados e as duas instâncias web na rotação.
 func clusterNoAr(t *testing.T) {
 	t.Helper()
+	if os.Getenv("E2E") == "" {
+		t.Skip("cenário contra o docker compose: rode com E2E=1")
+	}
 	compose(t, "start")
 	esperar(t, "nós no ar com a mesma quantidade de blocos", func() bool {
 		alvo := blocos("blockchain1")

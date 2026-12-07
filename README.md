@@ -167,10 +167,10 @@ Com o cluster no ar, os cenários T01–T10 rodam contra ele. Os testes param e 
 
 ```bash
 docker compose up -d --build
-go test -tags e2e -v ./tests
+E2E=1 go test -v ./tests
 ```
 
-Se mudou as portas, informe: `BASE_URL=http://localhost:8090 NODE1_URL=... go test -tags e2e ./tests`.
+Se mudou as portas, informe: `E2E=1 BASE_URL=http://localhost:8090 NODE1_URL=... go test ./tests`.
 
 ### Demonstração manual
 
