@@ -11,7 +11,7 @@ Trabalho prático de Sistemas Distribuídos (IFCE Maracanaú): o enunciado está
 ## Build and test
 
 - Go 1.26; standard library only, unless there is a clear reason.
-- `go test ./...` runs the unit tests and the architecture test.
+- All tests live in `tests/`; there are no unit tests next to the packages. `go test ./...` runs the architecture test.
 - `E2E=1 go test ./tests/...` runs the T01–T10 scenarios (without `E2E=1` they are skipped); the cluster must be up (`docker compose up --build`).
 - Port 8080 is taken by another project on this machine: run with `APP_PORT=8090`.
 - After changing `arch/`, regenerate this file with `:ArchAgents` (or `nvim --clean -l ~/p/arch.nvim/bin/arch.lua agents .`) and keep `tests/arquitetura_test.go` in sync with the arrows.
@@ -99,7 +99,7 @@ Arquitetura, cenários T01–T10 e scripts de demonstração
 - **Must not import:** `haproxy`, `cmd/node`, `cmd/web`
 - **Imported by:** nothing
 - **Rules:**
-  - Testes unitários ficam ao lado do pacote (blockchain/*_test.go, node/*_test.go, web/*_test.go)
+  - Todos os testes ficam em tests/; não há testes ao lado dos pacotes
   - tests/arquitetura_test.go lê os imports com go/parser e garante as setas deste modelo: mudou uma seta, mude o teste
   - Cenários da seção 9 em tests/, um arquivo por cenário no padrão tNN_nome_test.go, só com E2E=1, contra o docker compose
   - scripts/ tem os comandos de demonstração (docker compose stop/start, adulterar bloco) para a apresentação

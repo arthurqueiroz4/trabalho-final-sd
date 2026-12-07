@@ -52,7 +52,7 @@ make web N=1           # WEB-01 em http://localhost:7081 (make web N=2 sobe a WE
 ```
 
 As cadeias ficam em `data/` (`make limpar` apaga). Sem HAProxy, cada instância web é acessada pela própria porta.
-Outros alvos: `make up` e `make down` (cluster Docker), `make test` (unitários) e `make e2e` (T01–T10).
+Outros alvos: `make up` e `make down` (cluster Docker), `make test` (teste de arquitetura) e `make e2e` (T01–T10).
 
 ## Arquitetura
 
@@ -165,15 +165,8 @@ O modelo em `arch/` tem as views `cluster`, `components` e `requisitos`, e as vi
 go test ./...
 ```
 
-Roda sem Docker:
-
-- **blockchain**: hash, gênese, validação (dado alterado, hash recalculado, `previousHash` trocado, índice
-  pulado, gênese alterado), consultas e regras de negócio;
-- **node**: cluster de três nós em `httptest`, cobrindo escrita confirmada, escrita com uma réplica fora,
-  escrita bloqueada sem maioria, réplica desatualizada, recuperação, recusa de cadeia adulterada e
-  `/validate` com arquivo adulterado;
-- **web**: identificação do servidor em toda página, leitura caindo para a réplica e escrita bloqueada;
-- **tests/arquitetura_test.go**: garante as setas de `arch/` entre os pacotes e que a web não grava na cadeia.
+Todos os testes ficam em `tests/`. Sem Docker, roda só o `tests/arquitetura_test.go`, que garante as setas
+de `arch/` entre os pacotes e que a web não grava na cadeia.
 
 ### Cenários obrigatórios (seção 9)
 
