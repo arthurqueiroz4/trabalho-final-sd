@@ -100,7 +100,7 @@ Arquitetura, cenários T01–T10 e scripts de demonstração
 - **Imported by:** nothing
 - **Rules:**
   - Testes unitários ficam ao lado do pacote (blockchain/*_test.go, node/*_test.go, web/*_test.go)
-  - tests/arquitetura_test.go lê os imports com go list e garante as setas deste modelo: mudou uma seta, mude o teste
+  - tests/arquitetura_test.go lê os imports com go/parser e garante as setas deste modelo: mudou uma seta, mude o teste
   - Cenários da seção 9 em tests/, um arquivo por cenário no padrão tNN_nome_test.go, com build tag e2e, contra o docker compose
   - scripts/ tem os comandos de demonstração (docker compose stop/start, adulterar bloco) para a apresentação
 
