@@ -65,7 +65,7 @@ Cada nó guarda a própria cópia em `/data/blockchain.json`, num volume indepen
 1. A web envia a operação (`POST /blocks`) ao coordenador, o único que aceita escritas.
 2. O coordenador processa uma escrita por vez (mutex) e valida a regra de negócio: id único no cadastro,
    imóvel existente e novo dono diferente na transferência.
-3. Monta o bloco e envia às duas réplicas ao mesmo tempo (`POST /replicate`).
+3. Monta o bloco e envia a cada réplica (`POST /replicate`).
 4. Com pelo menos **uma** confirmação, grava na própria cadeia e responde 201: o bloco está confirmado.
    Sem nenhuma, **não grava** e responde 503. Por isso nenhum bloco sem maioria aparece como registrado.
 
@@ -87,8 +87,8 @@ e se ressincroniza.
 ### Blockchain (seção 5)
 
 - Bloco: `index`, `timestamp`, `data`, `previousHash` e `hash`.
-- `hash` = SHA-256 do JSON do bloco sem o campo `hash`. A ordem fixa dos campos da struct Go deixa a
-  serialização determinística.
+- `hash` = SHA-256 de `index|timestamp|data|previousHash` (o `data` em JSON), sempre nessa ordem: o
+  próprio `hash` fica de fora e o resultado é determinístico.
 - O bloco gênese é fixo, igual em todos os nós.
 - A validação confere o gênese, o hash de cada bloco, o `previousHash` e a sequência dos índices, e aponta o
   primeiro bloco inválido.
