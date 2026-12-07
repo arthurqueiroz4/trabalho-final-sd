@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/arthurqueiroz4/trabalho-final-sd/blockchain"
 )
@@ -36,12 +37,13 @@ type confirmacao struct {
 	ConfirmadoPor []string         `json:"confirmadoPor"`
 }
 
-// parseNos usa o host de cada URL como nome do nó (http://blockchain1:8080 vira blockchain1).
+// parseNos usa o host de cada URL como nome do nó: http://blockchain1:8080 vira blockchain1 e,
+// rodando local, http://localhost:9001 vira localhost:9001.
 func parseNos(urls []string) []No {
 	nos := make([]No, len(urls))
 	for i, raw := range urls {
 		u, _ := url.Parse(raw)
-		nos[i] = No{Nome: u.Hostname(), URL: raw, Coordenador: i == 0}
+		nos[i] = No{Nome: strings.TrimSuffix(u.Host, ":8080"), URL: raw, Coordenador: i == 0}
 	}
 	return nos
 }
