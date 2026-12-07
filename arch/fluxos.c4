@@ -1,0 +1,93 @@
+// Fluxos de escrita passo a passo. As instâncias abaixo existem só para os diagramas:
+// não têm metadata code, então não viram componentes no AGENTS.md.
+model {
+  extend imoveis.no {
+    blockchain1 = container 'blockchain1' {
+      technology 'coordenador'
+      description 'Valida a operação, monta o bloco, replica e só então grava'
+    }
+    blockchain2 = container 'blockchain2' {
+      technology 'réplica'
+      description 'Recebe o bloco e grava se ele encaixa no fim da cadeia'
+    }
+    blockchain3 = container 'blockchain3' {
+      technology 'réplica'
+      description 'Recebe o bloco e grava se ele encaixa no fim da cadeia'
+    }
+  }
+
+  extend imoveis.volume {
+    volume1 = database 'blockchain1-data' {
+      technology 'blockchain.json'
+    }
+    volume2 = database 'blockchain2-data' {
+      technology 'blockchain.json'
+    }
+    volume3 = database 'blockchain3-data' {
+      technology 'blockchain.json'
+    }
+  }
+}
+
+views {
+  dynamic view cadastro {
+    title 'Fluxo: cadastro de imóvel'
+    description 'POST /cadastro até o bloco confirmado nos três nós'
+
+    usuario -> imoveis.haproxy 'POST /cadastro (id, endereço, proprietário)'
+    imoveis.haproxy -> imoveis.web 'round robin: web1 ou web2'
+    imoveis.web -> imoveis.no.blockchain1 'POST /blocks {CADASTRO}' {
+      notes 'A web não grava nada: só repassa a operação ao coordenador. Se ele estiver fora, mostra "escrita bloqueada: coordenador indisponível".'
+    }
+    imoveis.no.blockchain1 -> imoveis.volume.volume1 'Load: lê a cadeia (com o mutex travado)' {
+      notes '''
+        Uma escrita por vez (RD04).
+        PrepareOperation: o id do imóvel ainda não pode existir na cadeia.
+        NewBlock: index = último + 1, previousHash = hash do último, hash = SHA-256.
+      '''
+    }
+    imoveis.no.blockchain1 -> imoveis.no.blockchain2 'POST /replicate (bloco)'
+    imoveis.no.blockchain2 -> imoveis.volume.volume2 'Append + Save'
+    imoveis.no.blockchain1 <- imoveis.no.blockchain2 '200 OK (ack)'
+    imoveis.no.blockchain1 -> imoveis.no.blockchain3 'POST /replicate (bloco)'
+    imoveis.no.blockchain3 -> imoveis.volume.volume3 'Append + Save'
+    imoveis.no.blockchain1 <- imoveis.no.blockchain3 '200 OK (ack)'
+    imoveis.no.blockchain1 -> imoveis.volume.volume1 'Append + Save: só com pelo menos 1 ack' {
+      notes 'Maioria (RD05): coordenador + 1 réplica bastam. Sem nenhum ack, o coordenador não grava e responde 503.'
+    }
+    imoveis.web <- imoveis.no.blockchain1 '201 {bloco, confirmadoPor}'
+    imoveis.haproxy <- imoveis.web '303 → /?ok=Imóvel cadastrado no bloco N'
+    usuario <- imoveis.haproxy 'listagem com o novo imóvel'
+  }
+
+  dynamic view transferencia {
+    title 'Fluxo: transferência de propriedade'
+    description 'POST /transferencia até o histórico com os dois donos'
+
+    usuario -> imoveis.haproxy 'POST /transferencia (id, novo proprietário)'
+    imoveis.haproxy -> imoveis.web 'round robin: web1 ou web2'
+    imoveis.web -> imoveis.no.blockchain1 'POST /blocks {TRANSFERENCIA}'
+    imoveis.no.blockchain1 -> imoveis.volume.volume1 'Load: lê a cadeia (com o mutex travado)' {
+      notes '''
+        PrepareOperation: o imóvel precisa existir e o novo dono deve ser outro.
+        O bloco ganha o endereço e o proprietarioAnterior, tirados do estado atual da cadeia.
+        Nenhum bloco antigo é alterado: a transferência é um bloco novo no fim (RF03).
+      '''
+    }
+    imoveis.no.blockchain1 -> imoveis.no.blockchain2 'POST /replicate (bloco)'
+    imoveis.no.blockchain2 -> imoveis.volume.volume2 'Append + Save'
+    imoveis.no.blockchain1 <- imoveis.no.blockchain2 '200 OK (ack)'
+    imoveis.no.blockchain1 -> imoveis.no.blockchain3 'POST /replicate (bloco)'
+    imoveis.no.blockchain3 -> imoveis.volume.volume3 'Append + Save'
+    imoveis.no.blockchain1 <- imoveis.no.blockchain3 '200 OK (ack)'
+    imoveis.no.blockchain1 -> imoveis.volume.volume1 'Append + Save: só com pelo menos 1 ack'
+    imoveis.web <- imoveis.no.blockchain1 '201 {bloco, confirmadoPor}'
+    imoveis.haproxy <- imoveis.web '303 → /imoveis/{id}?ok=transferido de A para B'
+    usuario -> imoveis.haproxy 'GET /imoveis/{id}'
+    imoveis.haproxy -> imoveis.web 'round robin'
+    imoveis.web -> imoveis.no.blockchain1 'GET /imoveis/{id}/historico' {
+      notes 'Leitura: tenta o coordenador e, se ele falhar, as réplicas. O histórico é derivado da cadeia: cadastro + transferências.'
+    }
+    usuario <- imoveis.haproxy 'histórico com o dono anterior e o atual'
+  }
+}

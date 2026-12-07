@@ -17,6 +17,10 @@ views {
       imoveis.no.*,
       imoveis.haproxy.*,
       imoveis.tests
+    exclude
+      imoveis.no.blockchain1,
+      imoveis.no.blockchain2,
+      imoveis.no.blockchain3
   }
 
   view requisitos {
