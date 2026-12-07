@@ -40,6 +40,20 @@ APP_PORT=8090 STATS_PORT=8405 NODE1_PORT=9101 NODE2_PORT=9102 NODE3_PORT=9103 do
 
 Para parar, use `docker compose down`. Para apagar também as cadeias, use `docker compose down -v`.
 
+### Sem Docker (Makefile)
+
+Com Go 1.26 instalado, dá para rodar cada parte num terminal:
+
+```bash
+make coordenador       # blockchain1 em localhost:7001
+make replica N=2       # blockchain2 em localhost:7002
+make replica N=3       # blockchain3 em localhost:7003
+make web N=1           # WEB-01 em http://localhost:7081 (make web N=2 sobe a WEB-02 na 7082)
+```
+
+As cadeias ficam em `data/` (`make limpar` apaga). Sem HAProxy, cada instância web é acessada pela própria porta.
+Outros alvos: `make up` e `make down` (cluster Docker), `make test` (unitários) e `make e2e` (T01–T10).
+
 ## Arquitetura
 
 ```
@@ -141,7 +155,8 @@ arch/         modelo da arquitetura em LikeC4
 As dependências permitidas são `cmd/node → node → blockchain` e `cmd/web → web → blockchain`. A web só usa
 os tipos de `blockchain` e nunca importa `node`: fala com os nós só por HTTP.
 
-O modelo em `arch/` tem as views `cluster`, `components` e `requisitos`. Para abrir o diagrama, use
+O modelo em `arch/` tem as views `cluster`, `components` e `requisitos`, e as views dinâmicas
+`cadastro` e `transferencia`, que mostram passo a passo cada escrita: web, coordenador, réplicas e volumes. Para abrir o diagrama, use
 `npx likec4 start arch`.
 
 ## Testes
